@@ -9,7 +9,7 @@ import { POST as login } from "./login/route";
 import { POST as register } from "./register/route";
 
 const CODE = "0000";
-const NOT_SET_UP = { slug: null, timeZone: null, schedule: null };
+const NOT_SET_UP = { slug: null, timeZone: null, schedule: null, webhook: null };
 const post = (body: unknown) => new Request("http://localhost/api", { method: "POST", body: JSON.stringify(body) });
 const openCalendar = (token?: string) => GET(new Request("http://localhost/api/calendar", { headers: token ? { authorization: `Bearer ${token}` } : {} }));
 const personIn = (token: string): string => JSON.parse(Buffer.from(token.split(".")[1]!, "base64url").toString()).sub;

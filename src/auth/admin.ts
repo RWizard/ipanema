@@ -11,6 +11,7 @@ const findCalendar = async (personId: string) => {
       slug: calendars.slug,
       timeZone: calendars.timeZone,
       schedule: calendars.schedule,
+      webhook: calendars.webhook,
       admin: { firstName: people.firstName, lastName: people.lastName },
     })
     .from(calendars)

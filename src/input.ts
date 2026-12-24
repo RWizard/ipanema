@@ -3,6 +3,7 @@ import { FIRST_NAME_ERROR, LAST_NAME_ERROR } from "./names";
 import { normalizePhone, PHONE_ERROR } from "./phone";
 import { DAYS, HOURS_IN_DAY } from "./schedule";
 import { isTimeZone } from "./timeZone";
+import { METHODS, tokenError, urlError } from "./webhook";
 
 const CONFIRMATION_CODE = "0000";
 const CODE_ERROR = "Код не подошёл. Проверьте и введите ещё раз";
@@ -34,9 +35,19 @@ export const Time = z.object({ date: z.iso.date(), hour: z.int().min(0).max(HOUR
 /** Запись того, кто ещё не вошёл: вместе со временем — кто он. */
 export const GuestBooking = Person.extend(Time.shape);
 
+const passes = (check: (value: string) => string | null) =>
+  text().superRefine((value, context) => {
+    const error = check(value);
+    if (error) context.addIssue(error);
+  });
+const hook = { method: z.enum(METHODS), token: passes(tokenError) };
+export const WebhookCheck = z.object({ url: passes(urlError), ...hook });
+
 export const Settings = z.object({
   schedule: z.array(z.object({ open: z.boolean(), seats: z.array(z.int().nonnegative()).length(HOURS_IN_DAY) })).length(DAYS.length),
   timeZone: z.string().refine(isTimeZone, "Такого пояса нет в справочнике"),
+  /** Пустой адрес — вебхука нет; поле не прислано — прежний остаётся. */
+  webhook: z.object({ url: passes((url) => (url ? urlError(url) : null)), ...hook }).optional(),
 });
 
 /** В журнал идёт только причина: сама ошибка запроса к базе содержит телефон и имя. */

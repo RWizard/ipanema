@@ -18,7 +18,7 @@ export default async function setup() {
     // По TCP сервер отвечает только после создания базы: временный сервер первого запуска слушает лишь сокет.
     docker("exec", id, "timeout", "60", "sh", "-c", "until pg_isready -q -h 127.0.0.1; do sleep 0.1; done");
     const port = docker("port", id, "5432/tcp").split(":").at(-1);
-    Object.assign(process.env, { PGHOST: "127.0.0.1", PGPORT: port, PGUSER: "postgres", PGPASSWORD: "", PGDATABASE: "ipanema_test", JWT_SECRET: "ключ-подписи-только-для-тестов-ipanema" });
+    Object.assign(process.env, { PGHOST: "127.0.0.1", PGPORT: port, PGUSER: "postgres", PGPASSWORD: "", PGDATABASE: "ipanema_test", JWT_SECRET: "ключ-подписи-только-для-тестов-ipanema", APP_URL: "http://localhost:3095" });
     // Здесь, а не в файлах тестов: они идут одновременно и применяли бы миграции наперегонки.
     const [{ migrateDatabase }, { db }] = await Promise.all([import("./src/db/migrate"), import("./src/db")]);
     await migrateDatabase();

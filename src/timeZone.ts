@@ -51,6 +51,14 @@ function wallClock(instant: number, timeZone: string): number {
   return Date.UTC(part.year!, part.month! - 1, part.day, part.hour, part.minute, part.second);
 }
 
+/** Момент по часам пояса со смещением: «2027-01-14T18:00:00+03:00». */
+export function isoIn(timeZone: string, at: Date): string {
+  const wall = wallClock(at.getTime(), timeZone);
+  const offset = Math.round((wall - at.getTime()) / 60_000);
+  const two = (value: number) => String(Math.trunc(value)).padStart(2, "0");
+  return `${new Date(wall).toISOString().slice(0, 19)}${offset < 0 ? "-" : "+"}${two(Math.abs(offset) / 60)}:${two(Math.abs(offset) % 60)}`;
+}
+
 /** Какое в поясе число в этот момент. */
 export const dateIn = (timeZone: string, at: Date): string => new Date(wallClock(at.getTime(), timeZone)).toISOString().slice(0, 10);
 

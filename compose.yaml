@@ -10,6 +10,8 @@ services:
       PGHOST: db
       PGUSER: ipanema
       PGDATABASE: ipanema
+      # Адрес сайта для ссылок на календарь в вебхуке.
+      APP_URL: ${APP_URL:-http://localhost:3095}
     volumes:
       - .:/app
       # Пакеты и сборка контейнера не смешиваются с теми, что лежат на компьютере.

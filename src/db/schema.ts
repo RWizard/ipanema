@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
-import { integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { boolean, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { Schedule } from "@/schedule";
+import type { Webhook } from "@/webhook";
 
 /** Человек с номером телефона. Один и тот же может быть и администратором, и клиентом. */
 export const people = pgTable("people", {
@@ -20,6 +21,8 @@ export const calendars = pgTable("calendars", {
   slug: text("slug").unique(),
   timeZone: text("time_zone"),
   schedule: jsonb("schedule").$type<Schedule>(),
+  /** Куда сообщать о записях и отменах; null — никуда. */
+  webhook: jsonb("webhook").$type<Webhook>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -40,3 +43,22 @@ export const bookings = pgTable(
   // У клиента не больше одной действующей записи на одно время в одном календаре.
   (table) => [uniqueIndex("bookings_active").on(table.calendarId, table.startsAt, table.clientId).where(sql`${table.cancelledAt} is null`)],
 );
+
+/**
+ * Очередь и итоги отправок вебхука. Строки о записи и отмене ставит сама база (триггер в миграции),
+ * в одной транзакции с записью, каким бы путём её ни изменили.
+ */
+export const webhookDeliveries = pgTable("webhook_deliveries", {
+  id: uuid("id").primaryKey().default(sql`uuidv7()`),
+  calendarId: uuid("calendar_id").notNull().references(() => calendars.id),
+  /** Пусто у проверки. */
+  bookingId: uuid("booking_id").references(() => bookings.id),
+  event: text("event").notNull(),
+  attempts: integer("attempts").notNull().default(0),
+  /** Когда слать; null — больше не слать. */
+  nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).defaultNow(),
+  attemptedAt: timestamp("attempted_at", { withTimezone: true }),
+  delivered: boolean("delivered"),
+  /** Ответ внешней системы словами: без адреса и токена. */
+  result: text("result"),
+});

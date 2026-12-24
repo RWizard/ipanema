@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { checkEnv } from "./env";
 
-const full = { PGHOST: "db", PGUSER: "ipanema", PGPASSWORD: "x", PGDATABASE: "ipanema", JWT_SECRET: "x".repeat(32) };
+const full = { PGHOST: "db", PGUSER: "ipanema", PGPASSWORD: "x", PGDATABASE: "ipanema", JWT_SECRET: "x".repeat(32), APP_URL: "http://localhost" };
 
 test("называет каждую незаданную переменную", () => {
   expect(() => checkEnv({ ...full, PGPASSWORD: undefined, PGHOST: " " })).toThrow("PGHOST, PGPASSWORD");

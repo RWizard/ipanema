@@ -1,5 +1,5 @@
 /** Обязательные переменные. Каждая описана в .env.example или задана в compose.yaml. */
-const REQUIRED = ["PGHOST", "PGUSER", "PGPASSWORD", "PGDATABASE", "JWT_SECRET"] as const;
+const REQUIRED = ["PGHOST", "PGUSER", "PGPASSWORD", "PGDATABASE", "JWT_SECRET", "APP_URL"] as const;
 /** Короче — подпись HS256 можно подобрать. */
 const MIN_SECRET_LENGTH = 32;
 

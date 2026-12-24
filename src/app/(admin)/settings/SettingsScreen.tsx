@@ -8,6 +8,7 @@ import { zoneOptions } from "@/timeZone";
 import { useCabinet } from "../cabinet";
 import { ScheduleEditor } from "./ScheduleEditor";
 import { useSelection } from "./useSelection";
+import { WebhookPanel } from "./WebhookPanel";
 
 const PANEL = "flex flex-col gap-4 rounded-xl border border-border-default bg-surface-panel p-6 shadow-soft";
 
@@ -25,8 +26,8 @@ export function SettingsScreen() {
 
   return (
     <>
-      <div className="grid gap-6 desktop:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="grid content-start gap-4 tablet:grid-cols-2 desktop:order-last desktop:grid-cols-1">
+      <div className="grid gap-6 desktop:grid-cols-[minmax(0,1fr)_340px] desktop:grid-rows-[auto_1fr]">
+        <div className="grid content-start gap-4 tablet:grid-cols-2 desktop:col-start-2 desktop:row-start-1 desktop:grid-cols-1">
           <section className={PANEL}>
             <h2 className="text-[17px]/6 font-semibold">Ссылка для клиентов</h2>
             {calendar.slug ? <LinkBox slug={calendar.slug} /> : <p className="text-[13px]/[19px] text-text-secondary">Появится, когда вы отметите часы и сохраните расписание.</p>}
@@ -44,7 +45,12 @@ export function SettingsScreen() {
             />
           </div>
         </div>
-        <ScheduleEditor editor={editor} selection={selection} onSave={dirty && !saving ? submit : undefined} />
+        <div className="min-w-0 desktop:col-start-1 desktop:row-span-2 desktop:row-start-1">
+          <ScheduleEditor editor={editor} selection={selection} onSave={dirty && !saving ? submit : undefined} />
+        </div>
+        <div className="min-w-0 self-start desktop:col-start-2 desktop:row-start-2">
+          <WebhookPanel />
+        </div>
       </div>
       {/* Сохранение всегда под рукой: пока есть выделение, кнопка стоит в его панели, иначе — внизу экрана. */}
       {dirty && !selection.range && (

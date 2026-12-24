@@ -37,7 +37,10 @@ function Cabinet({ person, children }: { person: string; children: ReactNode }) 
 
   const save = async () => {
     const isFirst = calendar?.slug === null;
-    if (!(await settings.save())) return;
+    const saved = await settings.save();
+    // Замечания видны у полей, поэтому вопрос об уходе закрывается и открываются настройки.
+    if (saved === "invalid") return stay();
+    if (!saved) return;
     setToast({ text: isFirst ? "Сохранено. Ссылка для клиентов готова" : "Сохранено" });
     // Ссылка появляется вверху страницы.
     if (isFirst) window.scrollTo({ top: 0 });

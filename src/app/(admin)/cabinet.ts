@@ -8,9 +8,19 @@ import type { Settings as SettingsInput } from "@/input";
 import { emptySchedule, isSameSchedule } from "@/schedule";
 import { callApi } from "@/session";
 import { isTimeZone } from "@/timeZone";
+import { NO_WEBHOOK, tokenError, urlError, type Webhook } from "@/webhook";
 
 export type Calendar = Omit<AdminCalendar, "id">;
-export type Settings = z.infer<typeof SettingsInput>;
+export type Settings = Required<z.infer<typeof SettingsInput>>;
+export type HookErrors = { url?: string; token?: string };
+
+/** Та же проверка, что на сервере; null — всё годится. Без required пустой адрес означает «вебхука нет». */
+export function hookErrors({ url, token }: Webhook, { required = false } = {}): HookErrors | null {
+  const found = { url: (url.trim() ? urlError(url) : required ? "Укажите адрес" : null) ?? undefined, token: tokenError(token) ?? undefined };
+  return found.url || found.token ? found : null;
+}
+
+const sameHook = (a: Webhook, b: Webhook) => a.url === b.url && a.method === b.method && a.token === b.token;
 
 /** Несохранённое каждого человека. Если вход кончился, кабинет закрывается, а изменения ждут его здесь. */
 const drafts = new Map<string, Settings>();
@@ -28,9 +38,10 @@ function browserZone(): string {
 export function useSettings(person: string, calendar: Calendar | null, onSaved: (calendar: Calendar) => void) {
   const [draft, setDraft] = useState<Settings | null>(() => drafts.get(person) ?? null);
   const [status, setStatus] = useState<"idle" | "saving" | "failed">("idle");
-  const saved = useMemo<Settings>(() => ({ schedule: calendar?.schedule ?? emptySchedule(), timeZone: calendar?.timeZone ?? browserZone() }), [calendar]);
+  const [errors, setErrors] = useState<HookErrors>({});
+  const saved = useMemo<Settings>(() => ({ schedule: calendar?.schedule ?? emptySchedule(), timeZone: calendar?.timeZone ?? browserZone(), webhook: calendar?.webhook ?? NO_WEBHOOK }), [calendar]);
   const settings = draft ?? saved;
-  const dirty = calendar !== null && draft !== null && !(draft.timeZone === saved.timeZone && isSameSchedule(draft.schedule, saved.schedule));
+  const dirty = calendar !== null && draft !== null && !(draft.timeZone === saved.timeZone && isSameSchedule(draft.schedule, saved.schedule) && sameHook(draft.webhook, saved.webhook));
 
   useEffect(() => {
     if (!calendar) return;
@@ -45,17 +56,28 @@ export function useSettings(person: string, calendar: Calendar | null, onSaved: 
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
 
-  const change = (edit: (settings: Settings) => Partial<Settings>) => setDraft((current) => ({ ...(current ?? saved), ...edit(current ?? saved) }));
+  const change = (edit: (settings: Settings) => Partial<Settings>) => {
+    // Начали править — прежние замечания к полям больше не про то, что на экране.
+    if (errors.url || errors.token) setErrors({});
+    setDraft((current) => ({ ...(current ?? saved), ...edit(current ?? saved) }));
+  };
 
-  /** Возвращает true, когда сервер всё принял. Сделанное, пока шёл ответ, остаётся несохранённым. */
-  const save = async (): Promise<boolean> => {
+  /** Возвращает true, когда сервер всё принял, "invalid" — поля не прошли проверку. Сделанное, пока шёл ответ, остаётся несохранённым. */
+  const save = async (): Promise<boolean | "invalid"> => {
     if (!calendar) return false;
+    const found = hookErrors(settings.webhook);
+    setErrors(found ?? {});
+    if (found) return "invalid";
     setStatus("saving");
     try {
-      const response = await callApi("/api/calendar", settings);
+      // Пустой адрес — вебхука нет: метод и токен без него сервер не хранит.
+      const url = settings.webhook.url.trim();
+      const webhook = url ? { ...settings.webhook, url, token: settings.webhook.token.trim() } : NO_WEBHOOK;
+      const response = await callApi("/api/calendar", { ...settings, webhook });
       if (!response.ok) throw new Error(`Ответ ${response.status}`);
       const { slug } = await response.json();
-      onSaved({ ...calendar, ...settings, slug });
+      onSaved({ ...calendar, ...settings, webhook, slug });
+      setDraft((current) => (current === draft ? null : current));
       setStatus("idle");
       return true;
     } catch (error) {
@@ -65,7 +87,7 @@ export function useSettings(person: string, calendar: Calendar | null, onSaved: 
     }
   };
 
-  return { settings, dirty, status, change, save, discard: () => { setDraft(null); setStatus("idle"); } };
+  return { settings, dirty, status, errors, setErrors, change, save, discard: () => { setDraft(null); setStatus("idle"); setErrors({}); } };
 }
 
 /** Календарь вошедшего администратора: загрузка, повтор после сбоя, замена после сохранения. */
@@ -93,7 +115,7 @@ export function useCalendar() {
   return { calendar, setCalendar, failed, retry: () => { setFailed(false); setAttempt(attempt + 1); } };
 }
 
-type Cabinet = { calendar: Calendar } & Pick<ReturnType<typeof useSettings>, "settings" | "dirty" | "status" | "change"> & { save: () => Promise<void> };
+type Cabinet = { calendar: Calendar } & Pick<ReturnType<typeof useSettings>, "settings" | "dirty" | "status" | "errors" | "setErrors" | "change"> & { save: () => Promise<void> };
 
 export const CabinetContext = createContext<Cabinet | null>(null);
 
