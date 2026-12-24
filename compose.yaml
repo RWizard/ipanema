@@ -1,0 +1,36 @@
+# Стенд. Запуск: npm run dev
+name: ipanema-dev
+
+services:
+  app:
+    build: .
+    ports: ["127.0.0.1:3095:3000"]
+    env_file: .env.dev
+    environment:
+      PGHOST: db
+      PGUSER: ipanema
+      PGDATABASE: ipanema
+    volumes:
+      - .:/app
+      # Пакеты и сборка контейнера не смешиваются с теми, что лежат на компьютере.
+      - /app/node_modules
+      - /app/.next
+    depends_on:
+      db: { condition: service_healthy }
+
+  db:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_USER: ipanema
+      POSTGRES_DB: ipanema
+      POSTGRES_PASSWORD: ${PGPASSWORD:?заполните в .env.dev}
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      # По TCP: временный сервер первого запуска слушает только сокет.
+      test: pg_isready -q -h 127.0.0.1 -U ipanema
+      interval: 2s
+      retries: 30
+
+volumes:
+  db:

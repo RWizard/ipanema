@@ -4,3 +4,9 @@ design/
 .DS_Store
 .env*
 !.env.example
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+# Пустую папку создаёт next dev в контейнере.
+/cache/
