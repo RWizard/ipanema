@@ -1,0 +1,4 @@
+.claude/
+task/
+.DS_Store
+.env*
