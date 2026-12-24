@@ -9,3 +9,11 @@ export const people = pgTable("people", {
   lastName: text("last_name").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Календарь администратора. Администратор — это человек, у которого есть календарь; отдельной роли нет. */
+export const calendars = pgTable("calendars", {
+  id: uuid("id").primaryKey().default(sql`uuidv7()`),
+  adminId: uuid("admin_id").notNull().unique().references(() => people.id),
+  businessName: text("business_name"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

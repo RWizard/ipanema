@@ -1,0 +1,42 @@
+import { z } from "zod";
+import { normalizePhone, PHONE_ERROR } from "./phone";
+
+const CONFIRMATION_CODE = "0000";
+const CODE_ERROR = "Код не подошёл. Проверьте и введите ещё раз";
+
+/** PostgreSQL не хранит нулевой символ: без проверки запрос падал бы уже в базе. */
+const text = (message?: string) => z.string(message).trim().refine((value) => !value.includes("\0"), "Уберите лишние символы");
+const filled = (message: string) => text(message).min(1, message);
+
+/** Номер в любом привычном виде и код к нему: одинаково для входа и для регистрации. */
+export const PhoneAndCode = z.object({
+  phone: z.string(PHONE_ERROR).transform((raw, context) => {
+    const phone = normalizePhone(raw);
+    if (phone) return phone;
+    context.addIssue(PHONE_ERROR);
+    return z.NEVER;
+  }),
+  code: z.string(CODE_ERROR).trim().refine((code) => code === CONFIRMATION_CODE, CODE_ERROR),
+});
+
+export const Registration = PhoneAndCode.extend({
+  firstName: filled("Укажите имя"),
+  lastName: filled("Укажите фамилию"),
+  businessName: text().nullish().transform((name) => name || null),
+});
+
+/** В журнал идёт только причина: сама ошибка запроса к базе содержит телефон и имя. */
+function failed(error: Error): Response {
+  console.error("Запрос не выполнен:", error.cause ?? error);
+  return Response.json({ error: "Не удалось выполнить запрос" }, { status: 500 });
+}
+
+/** Маршрут с проверенными данными. Ошибки возвращаются по одной на поле: { errors: { поле: текст } }. */
+export function inputRoute<Schema extends z.ZodType>(schema: Schema, handler: (input: z.output<Schema>) => Promise<Response>) {
+  return async (request: Request): Promise<Response> => {
+    const result = schema.safeParse(await request.json().catch(() => null));
+    if (result.success) return handler(result.data).catch(failed);
+    const fields = Object.entries(z.flattenError(result.error).fieldErrors as Record<string, string[]>);
+    return Response.json({ errors: Object.fromEntries(fields.map(([field, messages]) => [field, messages[0]])) }, { status: 400 });
+  };
+}

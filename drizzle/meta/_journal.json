@@ -8,6 +8,13 @@
       "when": 1798122221693,
       "tag": "0000_people",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798125370759,
+      "tag": "0001_calendars",
+      "breakpoints": true
     }
   ]
 }

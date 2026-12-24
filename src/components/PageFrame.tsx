@@ -40,3 +40,7 @@ export function PageFrame({ home, nav = [], end, narrow, bare, children }: Props
     </>
   );
 }
+
+export function PageTitle({ children }: { children: ReactNode }) {
+  return <h1 className="mb-5 text-[26px]/8 font-semibold tracking-[-.012em] tablet:text-[34px]/[42px]">{children}</h1>;
+}

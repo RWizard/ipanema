@@ -4,6 +4,7 @@ const PATHS = {
   x: <path d="M6 6l12 12M18 6L6 18" />,
   check: <path d="M5 12.5l4.5 4.5L19 7.5" />,
   down: <path d="M6 9l6 6 6-6" />,
+  out: <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9" />,
   phone: <><rect x="6" y="2.5" width="12" height="19" rx="3" /><path d="M11 18h2" /></>,
   grid: <><rect x="3.5" y="4.5" width="17" height="16" rx="3" /><path d="M3.5 10h17M9.5 10v10.5M15 10v10.5" /></>,
   alert: <><circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.3v.2" /></>,
