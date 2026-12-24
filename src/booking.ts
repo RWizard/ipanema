@@ -1,9 +1,10 @@
-import { and, eq, gt, isNull, lt } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, lt } from "drizzle-orm";
 import { z } from "zod";
 import { personOf } from "./auth/token";
 import { addDays, DAY_MS, weekday, weekStart } from "./dates";
 import { db } from "./db";
 import { bookings, calendars, people } from "./db/schema";
+import { findPerson } from "./people";
 import { DAYS, HOURS_IN_DAY, hourRange, type Schedule, seatsAt } from "./schedule";
 import { dateIn, startOfHour } from "./timeZone";
 
@@ -28,9 +29,14 @@ export async function findBySlug(slug: string) {
     .where(eq(calendars.slug, slug));
   if (!found) return undefined;
   const { firstName, lastName, ...calendar } = found;
-  const adminName = `${firstName} ${lastName}`;
   // Ссылка заводится вместе с поясом и расписанием, поэтому у найденного по ней они есть.
-  return { ...calendar, timeZone: calendar.timeZone!, schedule: calendar.schedule!, title: calendar.businessName ?? adminName, adminName: calendar.businessName ? adminName : null };
+  return { ...calendar, timeZone: calendar.timeZone!, schedule: calendar.schedule!, ...heading(calendar.businessName, firstName, lastName) };
+}
+
+/** Как календарь назван для клиента: бизнес и администратор, а без бизнеса — только администратор. */
+function heading(businessName: string | null, firstName: string, lastName: string) {
+  const name = `${firstName} ${lastName}`;
+  return { title: businessName ?? name, adminName: businessName ? name : null };
 }
 
 export type PublicCalendar = NonNullable<Awaited<ReturnType<typeof findBySlug>>>;
@@ -89,7 +95,7 @@ export async function readWeek(calendar: PublicCalendar, requested: string | nul
   // Дни и часы идут по порядку, поэтому первый и последний — края недели.
   const coming = times.flat().filter((time) => time !== null);
   const taken = coming.length > 0 ? await db.select({ startsAt: bookings.startsAt, clientId: bookings.clientId }).from(bookings).where(and(active(id), within(coming[0]!, coming.at(-1)))) : [];
-  const [me] = personId ? await db.select({ firstName: people.firstName, lastName: people.lastName, phone: people.phone }).from(people).where(eq(people.id, personId)) : [];
+  const me = personId ? await findPerson(personId) : undefined;
 
   const cells = times.map((day, index) =>
     day.map((time, hour): CellState => {
@@ -126,4 +132,45 @@ export function book(calendarId: string, clientId: string, date: string, hour: n
     await tx.insert(bookings).values({ calendarId, clientId, startsAt: time.startsAt, seats: time.seats });
     return null;
   });
+}
+
+/** Все записи клиента во всех календарях, от ранней к поздней. Начавшаяся запись — уже прошедшая. */
+export async function readMine(clientId: string, now: Date) {
+  const rows = await db
+    .select({
+      id: bookings.id,
+      startsAt: bookings.startsAt,
+      seats: bookings.seats,
+      cancelledAt: bookings.cancelledAt,
+      slug: calendars.slug,
+      timeZone: calendars.timeZone,
+      businessName: calendars.businessName,
+      firstName: people.firstName,
+      lastName: people.lastName,
+    })
+    .from(bookings)
+    .innerJoin(calendars, eq(calendars.id, bookings.calendarId))
+    .innerJoin(people, eq(people.id, calendars.adminId))
+    .where(eq(bookings.clientId, clientId))
+    .orderBy(asc(bookings.startsAt), asc(bookings.id));
+  return rows.map(({ id, slug, timeZone, startsAt, seats, cancelledAt, businessName, firstName, lastName }) => {
+    const status: "cancelled" | "past" | "upcoming" = cancelledAt ? "cancelled" : startsAt <= now ? "past" : "upcoming";
+    // Записаться можно только по ссылке, поэтому она и пояс у такого календаря есть.
+    return { id, slug: slug!, ...heading(businessName, firstName, lastName), timeZone: timeZone!, startsAt: startsAt.toISOString(), seats, status };
+  });
+}
+
+export type MyBooking = Awaited<ReturnType<typeof readMine>>[number];
+
+/**
+ * Отмена клиентом. "missing" — такой записи у него нет; "late" — она уже началась или отменена.
+ * Замок календаря не нужен: отмена только освобождает место.
+ */
+export async function cancelMine(bookingId: string, clientId: string, now: Date): Promise<"missing" | "late" | null> {
+  if (!z.uuid().safeParse(bookingId).success) return "missing";
+  const own = and(eq(bookings.id, bookingId), eq(bookings.clientId, clientId));
+  const cancelled = await db.update(bookings).set({ cancelledAt: now }).where(and(own, isNull(bookings.cancelledAt), gt(bookings.startsAt, now))).returning({ id: bookings.id });
+  if (cancelled.length > 0) return null;
+  const [found] = await db.select({ id: bookings.id }).from(bookings).where(own);
+  return found ? "late" : "missing";
 }

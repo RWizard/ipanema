@@ -1,18 +1,20 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { type ReactNode, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Week } from "@/booking";
 import { Blank } from "@/components/Blank";
 import { Button, ButtonLink } from "@/components/Button";
 import { Cell } from "@/components/Cell";
-import { PageFrame, PageTitle } from "@/components/PageFrame";
+import { Notice } from "@/components/Notice";
+import { PageTitle } from "@/components/PageFrame";
 import { Legend, WeekGrid } from "@/components/WeekGrid";
 import { WeekNav } from "@/components/WeekNav";
 import { addDays, dayMonth, noon, weekStart } from "@/dates";
 import { DAYS, DAYS_LONG, hoursLabel, kindOf, seatsLabel } from "@/schedule";
-import { useToken } from "@/session";
+import { rememberCalendar, useToken } from "@/session";
 import { zoneLabel } from "@/timeZone";
+import { ClientFrame } from "../ClientFrame";
 import { BookSheet, type BookingTime, EMPTY_FORM } from "./BookSheet";
 import { useWeek } from "./useWeek";
 
@@ -23,10 +25,6 @@ const LEGEND = [
   { cell: <Cell look="busy" icon="x" label="" />, text: "Занято" },
   { cell: <Cell look="off" label="" />, text: "Недоступно" },
 ];
-
-function Notice({ children, action }: { children: ReactNode; action: ReactNode }) {
-  return <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-sky-300 px-6 py-4">{children}{action}</div>;
-}
 
 /** Ячейка календаря глазами клиента. */
 function TimeCell({ state, name, onPick, onMine }: { state: Week["cells"][number][number]; name: string; onPick: () => void; onMine: () => void }) {
@@ -47,6 +45,8 @@ export function ClientCalendar({ slug }: { slug: string }) {
   const [picked, setPicked] = useState<BookingTime | null>(null);
   // Имя и номер переживают закрытие окна: не вышло с одним временем — для другого их не набирают заново.
   const [form, setForm] = useState(EMPTY_FORM);
+  useEffect(() => rememberCalendar(slug), [slug]);
+  const frame = { calendar: slug, current: "calendar", me: week?.me } as const;
 
   const failure = <Blank title="Не удалось загрузить" actions={<Button onClick={reload}>Повторить</Button>}>Часы для записи сейчас не открываются. Проверьте соединение и попробуйте ещё раз.</Blank>;
   const bones = (
@@ -54,7 +54,7 @@ export function ClientCalendar({ slug }: { slug: string }) {
       <WeekGrid label="Загрузка" hours={[9, 17]} cell={() => <span className="block size-full animate-pulse rounded-sm bg-surface-subtle" />} />
     </div>
   );
-  if (!week) return <PageFrame home={`/${slug}`}>{failed ? failure : bones}</PageFrame>;
+  if (!week) return <ClientFrame {...frame}>{failed ? failure : bones}</ClientFrame>;
 
   const monday = fresh ? week.week : (asked ?? week.week);
   const thisWeek = weekStart(week.today);
@@ -70,7 +70,7 @@ export function ClientCalendar({ slug }: { slug: string }) {
   };
 
   return (
-    <PageFrame home={`/${slug}`}>
+    <ClientFrame {...frame}>
       <div className="flex flex-col gap-4">
         <div>
           <PageTitle>{week.title}</PageTitle>
@@ -102,6 +102,6 @@ export function ClientCalendar({ slug }: { slug: string }) {
         )}
       </div>
       {picked && <BookSheet slug={slug} week={week} time={picked} form={form} onForm={setForm} onAnswer={reload} onClose={() => setPicked(null)} />}
-    </PageFrame>
+    </ClientFrame>
   );
 }

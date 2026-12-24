@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { applySeats, emptySchedule, type Schedule, toggleDay } from "@/schedule";
 import { POST as saveSettings } from "./calendar/route";
+import { POST as clientLogin } from "./client/login/route";
+import { POST as clientRegister } from "./client/register/route";
 import { GET as readWeek } from "./calendars/[slug]/route";
 import { POST as bookTime } from "./calendars/[slug]/bookings/route";
+import { POST as cancelBooking } from "./my/bookings/[id]/cancel/route";
+import { GET as myBookings } from "./my/bookings/route";
 import { POST as register } from "./register/route";
 
 /** Вторник, 12 января 2027, 10:20 по Москве. */
@@ -128,7 +132,7 @@ test("чужие имена и телефоны не попадают в отв�
   expect(answers).not.toMatch(/Секретнов|Тайный|9019990001/);
 
   const again = await (await book(slug, "2027-01-20", 11, { ...client("+79019990001"), firstName: "Другое", lastName: "Имя" })).json();
-  expect((await week(slug, undefined, again.token)).me).toEqual({ firstName: "Секретнов", lastName: "Тайный", phone: "+79019990001" });
+  expect((await week(slug, undefined, again.token)).me).toEqual({ firstName: "Секретнов", lastName: "Тайный", phone: "+79019990001", isAdmin: false });
 });
 
 test("без имени, номера и верного кода не записаться", async () => {
@@ -217,4 +221,90 @@ test("после смены пояса на полчаса прежняя зап
   expect([cells[13].left, cells[14].left, cells[15].left]).toEqual([0, 0, 1]);
   expect(await reason(await book(slug, "2027-01-13", 13))).toBe("taken");
   expect(await reason(await book(slug, "2027-01-13", 14, who))).toBe("twice");
+});
+
+const mine = async (token?: string) => (await myBookings(request(undefined, token))).json();
+/** Записывает и отдаёт токен клиента. */
+const booked = async (slug: string, date: string, hour: number, who: object | string = client()) =>
+  typeof who === "string" ? (await book(slug, date, hour, who), who) : ((await (await book(slug, date, hour, who)).json()).token as string);
+
+test("клиент видит свои записи ко всем администраторам", async () => {
+  const studio = await calendar(fill([at(2, 11), 5]));
+  const solo = await calendar(fill([at(2, 9), 1]), "Asia/Yekaterinburg", null);
+
+  const token = await booked(studio.slug, "2027-01-13", 11);
+  await booked(solo.slug, "2027-01-13", 9, token);
+
+  const seen = await mine(token);
+  expect(seen.me).toMatchObject({ firstName: "Вера", lastName: "Титова", isAdmin: false });
+  expect(seen.bookings).toEqual([
+    { id: expect.any(String), slug: solo.slug, title: "Анна Соколова", adminName: null, timeZone: "Asia/Yekaterinburg", startsAt: "2027-01-13T04:00:00.000Z", seats: 1, status: "upcoming" },
+    { id: expect.any(String), slug: studio.slug, title: "Студия «Утро»", adminName: "Анна Соколова", timeZone: "Europe/Moscow", startsAt: "2027-01-13T08:00:00.000Z", seats: 5, status: "upcoming" },
+  ]);
+});
+
+const cancel = (id: string, token?: string) => cancelBooking(request({}, token), { params: Promise.resolve({ id }) });
+
+test("после отмены место сразу свободно, и на него записывается другой человек", async () => {
+  const { slug } = await calendar(fill([at(2, 11), 1]));
+  const token = await booked(slug, "2027-01-13", 11);
+  expect(await reason(await book(slug, "2027-01-13", 11))).toBe("taken");
+
+  const [{ id }] = (await mine(token)).bookings;
+  expect((await cancel(id, token)).status).toBe(200);
+
+  expect((await week(slug)).cells[2][11]).toEqual({ seats: 1, left: 1, mine: false });
+  expect((await book(slug, "2027-01-13", 11)).status).toBe(201);
+  expect((await mine(token)).bookings).toMatchObject([{ id, status: "cancelled" }]);
+});
+
+test("начавшуюся или уже отменённую запись отменить нельзя", async () => {
+  const { slug } = await calendar(fill([at(1, 11, 12), 1]));
+  const token = await booked(slug, "2027-01-12", 11);
+  await booked(slug, "2027-01-12", 12, token);
+  const [eleven, noon] = (await mine(token)).bookings;
+
+  expect((await cancel(noon.id, token)).status).toBe(200);
+  expect((await cancel(noon.id, token)).status).toBe(409);
+  // 11:00 по Москве: запись началась.
+  vi.setSystemTime(new Date("2027-01-12T08:00:00Z"));
+  expect((await cancel(eleven.id, token)).status).toBe(409);
+  expect((await mine(token)).bookings).toMatchObject([{ status: "past" }, { status: "cancelled" }]);
+  expect((await week(slug, undefined, token)).cells[1][12]).toEqual({ seats: 1, left: 1, mine: false });
+});
+
+test("чужую запись не увидеть и не отменить", async () => {
+  const { slug, token: admin } = await calendar(fill([at(2, 11), 5]));
+  const owner = await booked(slug, "2027-01-13", 11);
+  const stranger = await booked(slug, "2027-01-13", 11);
+  const [{ id }] = (await mine(owner)).bookings;
+
+  expect((await mine(stranger)).bookings).toHaveLength(1);
+  expect((await mine(stranger)).bookings[0].id).not.toBe(id);
+  // Администратор отменяет записи в своём кабинете, а не как клиент.
+  expect((await mine(admin)).bookings).toEqual([]);
+  // Но кабинет у такого клиента есть, и шапка ведёт его туда.
+  expect([(await mine(admin)).me.isAdmin, (await week(slug, undefined, admin)).me.isAdmin]).toEqual([true, true]);
+  expect(await Promise.all([stranger, admin].map(async (token) => (await cancel(id, token)).status))).toEqual([404, 404]);
+  expect((await cancel("чепуха", owner)).status).toBe(404);
+  expect((await cancel(id)).status).toBe(401);
+  expect((await cancel(id, "broken.token.value")).status).toBe(401);
+  expect((await myBookings(request())).status).toBe(401);
+  expect((await mine(owner)).bookings).toMatchObject([{ id, status: "upcoming" }]);
+});
+
+test("клиент входит по номеру; незнакомый номер сначала называет себя", async () => {
+  const { slug } = await calendar(fill([at(2, 11), 5]));
+  const who = client();
+  await book(slug, "2027-01-13", 11, who);
+
+  const known = await (await clientLogin(request({ phone: who.phone, code: "0000" }))).json();
+  expect((await mine(known.token)).bookings).toHaveLength(1);
+
+  const phone = newPhone();
+  expect(await (await clientLogin(request({ phone, code: "0000" }))).json()).toEqual({ token: null, firstName: "", lastName: "" });
+  expect((await clientRegister(request({ phone, code: "0000", firstName: " ", lastName: "" }))).status).toBe(400);
+  const { token } = await (await clientRegister(request({ phone, code: "0000", firstName: "Пётр", lastName: "Лебедев" }))).json();
+  expect(await mine(token)).toEqual({ me: { firstName: "Пётр", lastName: "Лебедев", phone, isAdmin: false }, bookings: [] });
+  expect((await clientLogin(request({ phone, code: "1234" }))).status).toBe(400);
 });

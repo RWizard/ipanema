@@ -52,3 +52,9 @@ export async function callApi(path: string, body?: unknown): Promise<Response> {
   if (response.status === 401 && storedToken() === token) setToken(null);
   return response;
 }
+
+const CALENDAR = "calendar";
+
+/** Календарь, с которого пришёл клиент: у каждой вкладки свой. */
+export const rememberCalendar = (slug: string) => sessionStorage.setItem(CALENDAR, slug);
+export const useCameFrom = () => useSyncExternalStore(subscribe, () => sessionStorage.getItem(CALENDAR), () => null);

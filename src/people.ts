@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
-import type { db } from "./db";
-import { people } from "./db/schema";
+import { db } from "./db";
+import { calendars, people } from "./db/schema";
 
 type Person = { phone: string; firstName: string; lastName: string };
 
@@ -11,3 +11,17 @@ export async function ensurePerson(tx: Pick<typeof db, "insert" | "select">, { p
   if (!person) throw new Error("База не вернула записанного человека");
   return person.id;
 }
+
+/** Кто вошёл; isAdmin — у него есть свой календарь. */
+export async function findPerson(id: string) {
+  const [found] = await db
+    .select({ firstName: people.firstName, lastName: people.lastName, phone: people.phone, calendarId: calendars.id })
+    .from(people)
+    .leftJoin(calendars, eq(calendars.adminId, people.id))
+    .where(eq(people.id, id));
+  if (!found) return undefined;
+  const { calendarId, ...person } = found;
+  return { ...person, isAdmin: calendarId !== null };
+}
+
+export type Me = NonNullable<Awaited<ReturnType<typeof findPerson>>>;

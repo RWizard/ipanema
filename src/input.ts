@@ -22,7 +22,8 @@ export const PhoneAndCode = z.object({
   code: z.string(CODE_ERROR).trim().refine((code) => code === CONFIRMATION_CODE, CODE_ERROR),
 });
 
-const Person = PhoneAndCode.extend({ firstName: filled(FIRST_NAME_ERROR), lastName: filled(LAST_NAME_ERROR) });
+/** Номер и код вместе с тем, как человека зовут. */
+export const Person = PhoneAndCode.extend({ firstName: filled(FIRST_NAME_ERROR), lastName: filled(LAST_NAME_ERROR) });
 
 export const Registration = Person.extend({
   businessName: text().nullish().transform((name) => name || null),

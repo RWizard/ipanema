@@ -8,13 +8,14 @@ import { Field } from "@/components/Field";
 import { Icon } from "@/components/Icon";
 import { Sheet } from "@/components/Sheet";
 import { useFocusInvalid } from "@/components/useFocusInvalid";
-import { dayMonth, noon, weekday } from "@/dates";
+import { When } from "@/components/When";
+import { noon } from "@/dates";
 import type { Time } from "@/input";
 import { FIRST_NAME_ERROR, LAST_NAME_ERROR } from "@/names";
 import { formatPhone, normalizePhone, PHONE_ERROR } from "@/phone";
-import { DAYS_LONG, hoursLabel } from "@/schedule";
+import { hoursLabel } from "@/schedule";
 import { callApi, CONNECTION_FAILURE, setToken } from "@/session";
-import { startOfHour, zoneLabel } from "@/timeZone";
+import { startOfHour } from "@/timeZone";
 
 export type BookingTime = z.infer<typeof Time>;
 export const EMPTY_FORM = { firstName: "", lastName: "", phone: "", code: "" };
@@ -103,12 +104,7 @@ export function BookSheet({ slug, week, time: { date, hour }, form, onForm, onAn
   };
 
   const startsAt = startOfHour(date, hour, week.timeZone) ?? noon(date);
-  const when = (
-    <div className="rounded-lg bg-surface-subtle p-4">
-      <p className="text-[17px]/6 font-semibold">{DAYS_LONG[weekday(date)]}, {dayMonth(date)}, {hoursLabel(hour)}</p>
-      <p className="text-[13px]/[19px] text-text-secondary">{zoneLabel(week.timeZone, startsAt)} · 60 минут</p>
-    </div>
-  );
+  const when = <When date={date} time={hoursLabel(hour)} timeZone={week.timeZone} at={startsAt} />;
   const myBookings = <ButtonLink href="/my" block>Мои записи</ButtonLink>;
 
   return (

@@ -54,6 +54,15 @@ function wallClock(instant: number, timeZone: string): number {
 /** Какое в поясе число в этот момент. */
 export const dateIn = (timeZone: string, at: Date): string => new Date(wallClock(at.getTime(), timeZone)).toISOString().slice(0, 10);
 
+/** Число и час, которые пояс показывает в этот момент: «13:30–14:30». Конец считается по часам пояса, поэтому всегда на час позже. */
+export function wallTime(at: Date, timeZone: string): { date: string; time: string } {
+  const wall = new Date(wallClock(at.getTime(), timeZone));
+  const [hour, minutes] = [wall.getUTCHours(), String(wall.getUTCMinutes()).padStart(2, "0")];
+  // «24:00» — конец суток; час, перешедший за полночь, кончается уже в «0:30».
+  const end = hour === 23 && minutes !== "00" ? 0 : hour + 1;
+  return { date: wall.toISOString().slice(0, 10), time: `${hour}:${minutes}–${end}:${minutes}` };
+}
+
 /**
  * Момент, когда часы пояса показывают начало этого часа. null — такого часа в этот день нет: часы перевели вперёд.
  * Из часа, который после перевода назад бывает дважды, берётся первый.

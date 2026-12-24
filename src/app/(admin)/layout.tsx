@@ -2,9 +2,9 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
+import { Account } from "@/components/Account";
 import { Blank } from "@/components/Blank";
 import { Button } from "@/components/Button";
-import { Icon } from "@/components/Icon";
 import { PageFrame } from "@/components/PageFrame";
 import { Toast, type ToastText } from "@/components/Toast";
 import { personIn, setToken, useToken } from "@/session";
@@ -50,12 +50,7 @@ function Cabinet({ person, children }: { person: string; children: ReactNode }) 
     <PageFrame
       home="/bookings"
       nav={SECTIONS.map((section) => ({ ...section, current: path === section.href }))}
-      end={
-        <>
-          {calendar && <span className="hidden truncate text-[13px]/[19px] text-text-secondary tablet:block">{calendar.businessName ?? `${calendar.admin.firstName} ${calendar.admin.lastName}`}</span>}
-          <Button kind="plain" aria-label="Выйти" onClick={() => setExiting(true)}><Icon name="out" /><span className="hidden tablet:inline">Выйти</span></Button>
-        </>
-      }
+      end={<Account name={calendar ? calendar.businessName ?? `${calendar.admin.firstName} ${calendar.admin.lastName}` : undefined} onLogout={() => setExiting(true)} />}
     >
       {calendar ? <CabinetContext value={{ calendar, ...settings, save }}>{children}</CabinetContext>
         : failed ? <Blank title="Не удалось загрузить" actions={<Button onClick={retry}>Повторить</Button>}>Кабинет сейчас не открывается. Проверьте соединение и попробуйте ещё раз.</Blank>

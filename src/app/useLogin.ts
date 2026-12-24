@@ -18,8 +18,11 @@ async function ask(path: string, values: Values): Promise<Answer> {
   return response.json();
 }
 
-/** Ход входа администратора: номер, код, для нового номера — регистрация, затем кабинет. */
-export function useLogin() {
+/**
+ * Ход входа: номер, код, для нового номера — регистрация. Администратора затем ведут в кабинет,
+ * клиент остаётся там, где вошёл.
+ */
+export function useLogin(client: boolean) {
   const router = useRouter();
   const token = useToken();
   const next = useRef("/bookings");
@@ -32,7 +35,7 @@ export function useLogin() {
   const [clientToken, setClientToken] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!token) return;
+    if (!token || client) return;
     let current = true;
     const enterCabinet = () => { if (current) router.replace(next.current); };
     // Сбой — не повод считать администратора клиентом: кабинет сам скажет, что не открылся, и даст повторить.
@@ -43,13 +46,13 @@ export function useLogin() {
       setBusy(false);
     }, enterCabinet);
     return () => { current = false; };
-  }, [token, router]);
+  }, [token, client, router]);
 
   const goTo = (to: Step) => { setStep(to); setErrors({}); setFailure(""); };
 
   /** Возвращает true, когда человек вошёл. */
   const send = async (): Promise<boolean> => {
-    const answer = await ask(step === "register" ? "/api/register" : "/api/login", values);
+    const answer = await ask(`/api/${client ? "client/" : ""}${step === "register" ? "register" : "login"}`, values);
     if ("errors" in answer) {
       setErrors(answer.errors);
       setStep(answer.errors.phone ? "phone" : answer.errors.code ? "code" : step);
@@ -85,5 +88,5 @@ export function useLogin() {
   };
 
   // Пока неизвестно, вошёл ли человек, и пока администратора ведут в кабинет, форму не показываем.
-  return { step, values, errors, failure, busy, hidden: token !== null && token !== clientToken && !busy, goTo, submit, change: (name: keyof Values, value: string) => setValues({ ...values, [name]: value }) };
+  return { step, values, errors, failure, busy, hidden: !client && token !== null && token !== clientToken && !busy, goTo, submit, change: (name: keyof Values, value: string) => setValues({ ...values, [name]: value }) };
 }
