@@ -12,10 +12,11 @@ import type { Outcome } from "@/webhookSend";
 import { hookErrors, useCabinet } from "../cabinet";
 
 const EVENTS = { "booking.created": "Создана запись", "booking.cancelled": "Отменена запись", "webhook.check": "Проверка" };
-const EXAMPLE_URL = "https://crm.example/bookings";
+/** Пробный приёмник этого же сайта: по POST записывает, по GET показывает журнал. */
+const callbackUrl = () => `${window.location.origin}/callback`;
 
 function example(hook: Webhook) {
-  const { method, url, headers, body } = toRequest({ ...hook, url: urlError(hook.url) ? EXAMPLE_URL : hook.url, token: hook.token && "<токен>" }, exampleValues());
+  const { method, url, headers, body } = toRequest({ ...hook, url: urlError(hook.url) ? callbackUrl() : hook.url, token: hook.token && "<токен>" }, exampleValues());
   const lines = [`${method} ${method === "GET" ? url.replace(/[?&]/g, "\n  $&") : url}`, ...Object.entries(headers).map(([name, value]) => `${name}: ${value}`)];
   return [...lines, ...(body ? ["", body] : [])].join("\n");
 }
@@ -94,6 +95,7 @@ export function WebhookPanel() {
         <summary className="flex min-h-control list-none items-center justify-between text-sm font-semibold [&::-webkit-details-marker]:hidden">Формат данных<Icon name="down" className="size-[18px] group-open:rotate-180" /></summary>
         <div className="flex flex-col gap-4">
           <p className="text-[13px]/[19px] text-text-secondary">{hook.method === "GET" ? "Данные идут параметрами адреса." : "Данные идут в теле запроса в JSON."} Токен — в заголовке <code>Authorization: Bearer</code>. Доставленным считается ответ 2xx, иначе будет ещё три попытки (проверка отправляется один раз).</p>
+          <p className="text-[13px]/[19px] text-text-secondary">Для пробы укажите адрес <code className="wrap-anywhere">{callbackUrl()}</code> и метод POST. Пришедшее видно в <a href="/callback" target="_blank" rel="noopener" className="underline underline-offset-3">журнале</a>.</p>
           <pre tabIndex={0} aria-label="Пример отправки" className="overflow-x-auto rounded-md bg-surface-canvas p-3 font-mono text-xs/[18px]">{example(hook)}</pre>
           <dl className="flex flex-col gap-2 text-[13px]/[19px]">
             {FIELDS.map(([name, text]) => (

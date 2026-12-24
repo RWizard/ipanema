@@ -62,3 +62,12 @@ export const webhookDeliveries = pgTable("webhook_deliveries", {
   /** Ответ внешней системы словами: без адреса и токена. */
   result: text("result"),
 });
+
+/** Что пришло на пробный приёмник /callback. */
+export const callbackRequests = pgTable("callback_requests", {
+  id: uuid("id").primaryKey().default(sql`uuidv7()`),
+  receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
+  contentType: text("content_type"),
+  authorized: boolean("authorized").notNull(),
+  body: text("body").notNull(),
+});
