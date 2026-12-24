@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 
-const IMAGE = "postgres:18.7-alpine"; // та же версия, что в compose.yaml
+const IMAGE = "postgres:18.7-alpine"; // та же версия, что в compose.yaml и compose.prod.yaml
 const LIFETIME_SECONDS = "1200"; // база сама остановится, даже если прогон оборвали
 
 const docker = (...args: string[]) => execFileSync("docker", args, { encoding: "utf8", timeout: 120_000 }).trim();

@@ -81,8 +81,10 @@ jobs:
           PGPASSWORD: ${{ secrets.PGPASSWORD }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
         run: |
+          # Пустое значение не должно уехать на сервер вместо прежнего.
+          : "${DIR:?}" "${APP_BIND:?}" "${DOMAIN:?}" "${PGPASSWORD:?}" "${JWT_SECRET:?}"
           printf 'APP_BIND=%s\nAPP_URL=https://%s\nPGPASSWORD=%s\nJWT_SECRET=%s\n' "$APP_BIND" "$DOMAIN" "$PGPASSWORD" "$JWT_SECRET" > prod.env
-          docker save ipanema:latest | gzip | ssh deploy 'gunzip | docker load'
+          docker save ipanema:latest | gzip | ssh deploy 'set -o pipefail; gunzip | docker load'
           ssh deploy "umask 077 && mkdir -p '$DIR' && cat > '$DIR/.env'" < prod.env
           ssh deploy "cat > '$DIR/compose.prod.yaml'" < compose.prod.yaml
           ssh deploy "cd '$DIR' && docker compose -f compose.prod.yaml up -d --wait --wait-timeout 120"
