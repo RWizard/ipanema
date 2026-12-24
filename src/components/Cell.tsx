@@ -11,6 +11,10 @@ const LOOKS = {
   off: "border-transparent bg-[repeating-linear-gradient(135deg,var(--color-paper-50)_0_5px,var(--color-paper-100)_5px_7px)]",
 };
 
+/** Выделенная ячейка — с тёмной рамкой и белой полосой внутри; под курсором клавиатуры рамка цвета курсора, полоса остаётся. */
+const SELECTABLE =
+  "hover:border-border-strong focus-visible:z-1 focus-visible:outline-3 focus-visible:outline-offset-0 aria-pressed:shadow-[inset_0_0_0_5px_var(--color-paper-0)] aria-pressed:not-focus-visible:outline-3 aria-pressed:not-focus-visible:-outline-offset-3 aria-pressed:not-focus-visible:outline-ink-950";
+
 type Props = {
   look: keyof typeof LOOKS;
   icon?: IconName;
@@ -39,6 +43,6 @@ export function Cell({ look, icon, text, short, label, level, past, button }: Pr
       )}
     </>
   );
-  if (button) return <button {...button} type="button" aria-label={label} className={`${className} hover:border-border-strong`}>{content}</button>;
+  if (button) return <button {...button} type="button" aria-label={label} className={`${className} ${SELECTABLE}`}>{content}</button>;
   return <span className={className}>{content}<span className="sr-only">{label}</span></span>;
 }

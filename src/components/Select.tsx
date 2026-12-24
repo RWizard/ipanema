@@ -8,6 +8,8 @@ import { Sheet } from "./Sheet";
 export type Option = { value: string; label: string; hint?: string };
 type Props = {
   label: string;
+  /** Подпись — заголовок раздела, а не поля в форме. */
+  heading?: boolean;
   value: string;
   options: Option[];
   onChange: (value: string) => void;
@@ -18,7 +20,7 @@ type Props = {
 };
 
 /** Выпадающий список с поиском: длинный справочник на телефоне родным списком не пролистать. */
-export function Select({ label, value, options, onChange, searchLabel, searchHint, emptyText }: Props) {
+export function Select({ label, heading, value, options, onChange, searchLabel, searchHint, emptyText }: Props) {
   const id = useId();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -31,7 +33,7 @@ export function Select({ label, value, options, onChange, searchLabel, searchHin
 
   return (
     <div className="flex flex-col gap-2">
-      <span id={`${id}-label`} className={LABEL}>{label}</span>
+      {heading ? <h2 id={`${id}-label`} className="text-[17px]/6 font-semibold">{label}</h2> : <span id={`${id}-label`} className={LABEL}>{label}</span>}
       <button type="button" id={`${id}-value`} aria-haspopup="dialog" aria-labelledby={`${id}-label ${id}-value`} onClick={show} className={`${CONTROL} flex items-center justify-between gap-2`}>
         <span className="truncate">{options.find(isCurrent)?.label ?? value}</span>
         <Icon name="down" />

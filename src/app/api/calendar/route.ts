@@ -1,3 +1,23 @@
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
 import { adminRoute } from "@/auth/admin";
+import { db } from "@/db";
+import { calendars } from "@/db/schema";
+import { inputRoute, Settings } from "@/input";
 
-export const GET = adminRoute(({ businessName, admin }) => Response.json({ businessName, admin }));
+const SLUG_LENGTH = 12;
+const newSlug = () => randomUUID().replaceAll("-", "").slice(0, SLUG_LENGTH);
+
+export const GET = adminRoute(({ businessName, slug, timeZone, schedule, admin }) => Response.json({ businessName, slug, timeZone, schedule, admin }));
+
+/** Сохраняет настройки. Ссылка заводится при первом сохранении; coalesce не даёт сменить её и при одновременных запросах. */
+export const POST = adminRoute(({ id }, request) =>
+  inputRoute(Settings, async (settings) => {
+    const [saved] = await db
+      .update(calendars)
+      .set({ ...settings, slug: sql`coalesce(${calendars.slug}, ${newSlug()})` })
+      .where(eq(calendars.id, id))
+      .returning({ slug: calendars.slug });
+    return Response.json(saved);
+  })(request),
+);

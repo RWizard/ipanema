@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
-
-export const DAYS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"] as const;
+import { DAYS } from "@/schedule";
 
 type Props = {
   label: string;

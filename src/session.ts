@@ -28,6 +28,15 @@ export function setToken(token: string | null) {
   listeners.forEach((listener) => listener());
 }
 
+/** Кому выдан токен; пусто — токен испорчен. Подпись проверяет сервер, здесь нужно только отличить одного человека от другого. */
+export function personIn(token: string): string {
+  try {
+    return JSON.parse(atob(token.split(".")[1]!.replaceAll("-", "+").replaceAll("_", "/"))).sub;
+  } catch {
+    return "";
+  }
+}
+
 /** Запрос к API от имени вошедшего. С телом — POST. Ответ 401 означает, что вход кончился: токен стирается. */
 export async function callApi(path: string, body?: unknown): Promise<Response> {
   const token = storedToken();

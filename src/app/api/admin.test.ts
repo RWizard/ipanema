@@ -7,6 +7,7 @@ import { POST as login } from "./login/route";
 import { POST as register } from "./register/route";
 
 const CODE = "0000";
+const NOT_SET_UP = { slug: null, timeZone: null, schedule: null };
 const post = (body: unknown) => new Request("http://localhost/api", { method: "POST", body: JSON.stringify(body) });
 const openCalendar = (token?: string) => GET(new Request("http://localhost/api/calendar", { headers: token ? { authorization: `Bearer ${token}` } : {} }));
 const personIn = (token: string): string => JSON.parse(Buffer.from(token.split(".")[1]!, "base64url").toString()).sub;
@@ -23,13 +24,13 @@ test("новый администратор регистрируется и ви
   const calendar = await openCalendar(token);
 
   expect(calendar.status).toBe(200);
-  expect(await calendar.json()).toEqual({ businessName: "Студия «Утро»", admin: { firstName: "Анна", lastName: "Соколова" } });
+  expect(await calendar.json()).toEqual({ ...NOT_SET_UP, businessName: "Студия «Утро»", admin: { firstName: "Анна", lastName: "Соколова" } });
 });
 
 test("название бизнеса можно не указывать", async () => {
   const response = await register(post({ phone: "+79000001002", code: CODE, firstName: "Илья", lastName: "Громов", businessName: " " }));
   const { token } = await response.json();
-  expect(await (await openCalendar(token)).json()).toEqual({ businessName: null, admin: { firstName: "Илья", lastName: "Громов" } });
+  expect(await (await openCalendar(token)).json()).toEqual({ ...NOT_SET_UP, businessName: null, admin: { firstName: "Илья", lastName: "Громов" } });
 });
 
 test("регистрация называет ошибку у каждого поля", async () => {
@@ -59,7 +60,7 @@ test("одновременная повторная отправка регис�
 test("регистрация с занятым номером впускает и не меняет уже заведённый календарь", async () => {
   await register(post({ phone: "+79000001012", code: CODE, firstName: "Артём", lastName: "Зайцев", businessName: "Мастерская" }));
   const { token } = await (await register(post({ phone: "+79000001012", code: CODE, firstName: "Другое", lastName: "Имя" }))).json();
-  expect(await (await openCalendar(token)).json()).toEqual({ businessName: "Мастерская", admin: { firstName: "Артём", lastName: "Зайцев" } });
+  expect(await (await openCalendar(token)).json()).toEqual({ ...NOT_SET_UP, businessName: "Мастерская", admin: { firstName: "Артём", lastName: "Зайцев" } });
 });
 
 test("символ, который база не хранит, — ошибка у поля", async () => {

@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { normalizePhone, PHONE_ERROR } from "./phone";
+import { DAYS, HOURS_IN_DAY } from "./schedule";
+import { isTimeZone } from "./timeZone";
 
 const CONFIRMATION_CODE = "0000";
 const CODE_ERROR = "Код не подошёл. Проверьте и введите ещё раз";
@@ -23,6 +25,11 @@ export const Registration = PhoneAndCode.extend({
   firstName: filled("Укажите имя"),
   lastName: filled("Укажите фамилию"),
   businessName: text().nullish().transform((name) => name || null),
+});
+
+export const Settings = z.object({
+  schedule: z.array(z.object({ open: z.boolean(), seats: z.array(z.int().nonnegative()).length(HOURS_IN_DAY) })).length(DAYS.length),
+  timeZone: z.string().refine(isTimeZone, "Такого пояса нет в справочнике"),
 });
 
 /** В журнал идёт только причина: сама ошибка запроса к базе содержит телефон и имя. */

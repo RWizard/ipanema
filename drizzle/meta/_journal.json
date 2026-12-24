@@ -15,6 +15,13 @@
       "when": 1798125370759,
       "tag": "0001_calendars",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798126754244,
+      "tag": "0002_calendar_settings",
+      "breakpoints": true
     }
   ]
 }

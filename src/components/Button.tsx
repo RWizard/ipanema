@@ -8,6 +8,8 @@ const KINDS = {
   danger: "border-transparent bg-action-danger text-ink-950",
   accent: "border-transparent bg-surface-accent text-ink-950",
   plain: "border-transparent",
+  /** На тёмной панели. */
+  inverse: "border-transparent not-disabled:hover:bg-ink-700",
 };
 
 type Look = {

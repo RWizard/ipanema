@@ -5,7 +5,14 @@ import { readToken } from "./token";
 
 const findCalendar = async (personId: string) => {
   const [calendar] = await db
-    .select({ id: calendars.id, businessName: calendars.businessName, admin: { firstName: people.firstName, lastName: people.lastName } })
+    .select({
+      id: calendars.id,
+      businessName: calendars.businessName,
+      slug: calendars.slug,
+      timeZone: calendars.timeZone,
+      schedule: calendars.schedule,
+      admin: { firstName: people.firstName, lastName: people.lastName },
+    })
     .from(calendars)
     .innerJoin(people, eq(people.id, calendars.adminId))
     .where(eq(calendars.adminId, personId));
