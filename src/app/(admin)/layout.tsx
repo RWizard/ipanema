@@ -22,7 +22,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
 
 function Cabinet({ children }: { children: ReactNode }) {
   const path = usePathname();
-  const [admin, setAdmin] = useState<AdminCalendar["admin"] | null>(null);
+  const [calendar, setCalendar] = useState<Omit<AdminCalendar, "id"> | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -32,8 +32,8 @@ function Cabinet({ children }: { children: ReactNode }) {
       const response = await callApi("/api/calendar");
       if (response.status === 401) return;
       if (!response.ok) throw new Error(`Ответ ${response.status}`);
-      const calendar: Pick<AdminCalendar, "admin"> = await response.json();
-      if (current) setAdmin(calendar.admin);
+      const loaded = await response.json();
+      if (current) setCalendar(loaded);
     };
     load().catch(() => { if (current) setFailed(true); });
     return () => { current = false; };
@@ -46,12 +46,12 @@ function Cabinet({ children }: { children: ReactNode }) {
       nav={SECTIONS.map((section) => ({ ...section, current: path === section.href }))}
       end={
         <>
-          {admin && <span className="hidden text-[13px]/[19px] text-text-secondary tablet:inline">{admin.firstName} {admin.lastName}</span>}
+          {calendar && <span className="hidden truncate text-[13px]/[19px] text-text-secondary tablet:block">{calendar.businessName ?? `${calendar.admin.firstName} ${calendar.admin.lastName}`}</span>}
           <Button kind="plain" aria-label="Выйти" onClick={() => setToken(null)}><Icon name="out" /><span className="hidden tablet:inline">Выйти</span></Button>
         </>
       }
     >
-      {admin ? children
+      {calendar ? children
         : failed ? <Blank title="Не удалось загрузить" actions={<Button onClick={retry}>Повторить</Button>}>Кабинет сейчас не открывается. Проверьте соединение и попробуйте ещё раз.</Blank>
         : <p role="status" className="text-text-secondary">Загрузка…</p>}
     </PageFrame>
