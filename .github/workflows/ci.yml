@@ -1,0 +1,94 @@
+name: Проверки и выкладка
+
+# Адреса, пользователь, порты, пути и ключи — только в secrets. Описание переменных — в README.
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# bash с pipefail: сбой в середине конвейера тоже останавливает выкладку.
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  guard:
+    name: Сторож утечек
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Проверка всей истории
+        run: >
+          docker run --rm -v "$PWD:/repo" -w /repo
+          -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/repo
+          ghcr.io/gitleaks/gitleaks:v8.30.1
+          git . --config .gitleaks.toml --redact --no-banner --verbose
+
+  check:
+    name: Типы, линтер, тесты и сборка
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+
+  deploy:
+    name: Образ и выкладка
+    needs: [guard, check]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Выкладки идут по одной; начатая не обрывается.
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Образ
+        run: docker build --target prod -t ipanema:latest .
+      - name: Доступ к серверу
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          HOST: ${{ secrets.DEPLOY_HOST }}
+          PORT: ${{ secrets.DEPLOY_PORT }}
+          USER_NAME: ${{ secrets.DEPLOY_USER }}
+        run: |
+          install -d -m 700 ~/.ssh
+          (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy)
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host deploy\n  HostName %s\n  Port %s\n  User %s\n  IdentityFile ~/.ssh/deploy\n  IdentitiesOnly yes\n' "$HOST" "$PORT" "$USER_NAME" > ~/.ssh/config
+      - name: Выкладка
+        env:
+          DIR: ${{ secrets.DEPLOY_PATH }}
+          APP_BIND: ${{ secrets.APP_BIND }}
+          DOMAIN: ${{ secrets.DOMAIN }}
+          PGPASSWORD: ${{ secrets.PGPASSWORD }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+        run: |
+          printf 'APP_BIND=%s\nAPP_URL=https://%s\nPGPASSWORD=%s\nJWT_SECRET=%s\n' "$APP_BIND" "$DOMAIN" "$PGPASSWORD" "$JWT_SECRET" > prod.env
+          docker save ipanema:latest | gzip | ssh deploy 'gunzip | docker load'
+          ssh deploy "umask 077 && mkdir -p '$DIR' && cat > '$DIR/.env'" < prod.env
+          ssh deploy "cat > '$DIR/compose.prod.yaml'" < compose.prod.yaml
+          ssh deploy "cd '$DIR' && docker compose -f compose.prod.yaml up -d --wait --wait-timeout 120"
+          # Только свои прежние образы: на сервере есть и чужие.
+          ssh deploy 'docker image prune -f --filter label=app=ipanema'
+      - name: Сайт отвечает
+        env:
+          DOMAIN: ${{ secrets.DOMAIN }}
+        run: curl -fsS --retry 5 --retry-all-errors --max-time 20 "https://$DOMAIN/api/health"

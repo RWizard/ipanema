@@ -1,0 +1,38 @@
+# Прод. Выкладывает .github/workflows/ci.yml; значения берутся из .env, который он же и пишет из secrets.
+name: ipanema
+
+services:
+  app:
+    image: ipanema:latest
+    restart: unless-stopped
+    mem_limit: 512m
+    # Адрес и порт, на которые смотрит nginx сервера. Своя сеть: соседние контейнеры приложению не видны.
+    ports: ["${APP_BIND:?}:3095"]
+    environment:
+      PGHOST: db
+      PGUSER: ipanema
+      PGDATABASE: ipanema
+      PGPASSWORD: ${PGPASSWORD:?}
+      JWT_SECRET: ${JWT_SECRET:?}
+      APP_URL: ${APP_URL:?}
+    depends_on:
+      db: { condition: service_healthy }
+
+  db:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      POSTGRES_USER: ipanema
+      POSTGRES_DB: ipanema
+      POSTGRES_PASSWORD: ${PGPASSWORD:?}
+    volumes:
+      - db:/var/lib/postgresql
+    healthcheck:
+      # По TCP: временный сервер первого запуска слушает только сокет.
+      test: pg_isready -q -h 127.0.0.1 -U ipanema
+      interval: 2s
+      retries: 30
+
+volumes:
+  db:

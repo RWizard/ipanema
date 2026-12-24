@@ -1,4 +1,9 @@
-# Исходники стенд берёт с диска, в образ идут только списки пакетов.
+# Только то, из чего собирается образ. Стенд исходники берёт с диска.
 *
 !package.json
 !package-lock.json
+!next.config.ts
+!postcss.config.mjs
+!tsconfig.json
+!src
+!drizzle

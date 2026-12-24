@@ -3,7 +3,7 @@ name: ipanema-dev
 
 services:
   app:
-    build: .
+    build: { context: ., target: dev }
     # Порт внутри тот же, что снаружи: http://localhost:3095 открывается и из браузера, и самим приложением.
     ports: ["127.0.0.1:3095:3095"]
     env_file: .env.dev
