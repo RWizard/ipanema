@@ -7,6 +7,8 @@ const PATHS = {
   out: <path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9" />,
   copy: <><rect x="9" y="9" width="11" height="11" rx="2.5" /><path d="M15 5.5A2.5 2.5 0 0 0 12.5 4h-6A2.5 2.5 0 0 0 4 6.5v6A2.5 2.5 0 0 0 5.5 15" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
+  left: <path d="M15 5l-7 7 7 7" />,
+  right: <path d="M9 5l7 7-7 7" />,
   minus: <path d="M5 12h14" />,
   phone: <><rect x="6" y="2.5" width="12" height="19" rx="3" /><path d="M11 18h2" /></>,
   grid: <><rect x="3.5" y="4.5" width="17" height="16" rx="3" /><path d="M3.5 10h17M9.5 10v10.5M15 10v10.5" /></>,

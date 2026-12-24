@@ -1,5 +1,7 @@
+import { eq } from "drizzle-orm";
 import { SignJWT } from "jose";
 import { afterEach, expect, test, vi } from "vitest";
+import { issueToken } from "@/auth/token";
 import { db } from "@/db";
 import { people } from "@/db/schema";
 import { GET } from "./calendar/route";
@@ -120,4 +122,10 @@ test("администратор видит только свой календа
   const [anna, ilya] = await Promise.all([registered("+79000001010", "Анна"), registered("+79000001011", "Илья")]);
   const own = async (token: string, query = "") => (await (await GET(new Request(`http://localhost/api/calendar${query}`, { headers: { authorization: `Bearer ${token}` } }))).json()).admin.firstName;
   expect([await own(anna), await own(ilya), await own(ilya, `?adminId=${personIn(anna)}`)]).toEqual(["Анна", "Илья", "Илья"]);
+});
+
+test("вошедший без календаря — клиент — получает 403, а не 401: его вход остаётся", async () => {
+  await db.insert(people).values({ phone: "+79000001014", firstName: "Мария", lastName: "Орлова" });
+  const [person] = await db.select().from(people).where(eq(people.phone, "+79000001014"));
+  expect((await openCalendar(await issueToken(person!.id))).status).toBe(403);
 });

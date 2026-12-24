@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { Button } from "@/components/Button";
 import { Field } from "@/components/Field";
+import { useFocusInvalid } from "@/components/useFocusInvalid";
 import { formatPhone, normalizePhone } from "@/phone";
 import { type Step, useLogin } from "./useLogin";
 
@@ -17,12 +18,7 @@ export function LoginForm() {
   const form = useRef<HTMLFormElement>(null);
   const texts = TEXTS[step];
 
-  useEffect(() => {
-    const wrong = form.current?.querySelector<HTMLInputElement>("[aria-invalid]");
-    wrong?.focus();
-    // Код вводят заново целиком: новый печатается поверх неверного.
-    if (wrong?.name === "code") wrong.select();
-  }, [errors]);
+  useFocusInvalid(form, errors);
 
   const field = (name: keyof typeof values) => ({
     name,

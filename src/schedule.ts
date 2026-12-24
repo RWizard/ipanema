@@ -17,6 +17,15 @@ export type Range = { from: CellAt; to: CellAt };
 
 export const emptySchedule = (): Schedule => DAYS.map(() => ({ open: true, seats: Array<number>(HOURS_IN_DAY).fill(0) }));
 
+/** Сколько мест в ячейке для записи: в выключенном дне — нисколько. */
+export const seatsAt = (schedule: Schedule, { day, hour }: CellAt): number => (schedule[day]?.open ? (schedule[day].seats[hour] ?? 0) : 0);
+
+/** От самого раннего часа до самого позднего, открытых для записи; null — открытых нет. */
+export function hourRange(schedule: Schedule): [from: number, to: number] | null {
+  const hours = Array.from({ length: HOURS_IN_DAY }, (_, hour) => hour).filter((hour) => schedule.some((_, day) => seatsAt(schedule, { day, hour }) > 0));
+  return hours.length > 0 ? [hours[0]!, hours.at(-1)!] : null;
+}
+
 export const kindOf = (seats: number): Kind => (seats === 0 ? "none" : seats < MIN_GROUP_SEATS ? "solo" : "group");
 
 const bounds = ({ from, to }: Range) => ({

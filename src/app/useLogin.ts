@@ -3,14 +3,12 @@
 import { useRouter } from "next/navigation";
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { normalizePhone, PHONE_ERROR } from "@/phone";
-import { callApi, setToken, useToken } from "@/session";
+import { callApi, CONNECTION_FAILURE, setToken, useToken } from "@/session";
 
 export type Step = "phone" | "code" | "register";
 const EMPTY = { phone: "", code: "", firstName: "", lastName: "", businessName: "" };
 type Values = typeof EMPTY;
 type Errors = Partial<Record<keyof Values, string>>;
-
-const FAILURE = "Не удалось связаться с сервисом. Проверьте соединение и попробуйте ещё раз.";
 
 type Answer = { errors: Errors } | { token: string } | { token: null; firstName: string; lastName: string };
 
@@ -30,8 +28,22 @@ export function useLogin() {
   const [errors, setErrors] = useState<Errors>({});
   const [failure, setFailure] = useState("");
   const [busy, setBusy] = useState(false);
+  /** Токен того, кто вошёл, но календаря не имеет: это клиент, ему показывается форма. */
+  const [clientToken, setClientToken] = useState<string | null>(null);
 
-  useEffect(() => { if (token) router.replace(next.current); }, [token, router]);
+  useEffect(() => {
+    if (!token) return;
+    let current = true;
+    const enterCabinet = () => { if (current) router.replace(next.current); };
+    // Сбой — не повод считать администратора клиентом: кабинет сам скажет, что не открылся, и даст повторить.
+    callApi("/api/calendar").then(({ status }) => {
+      if (status !== 403 && status !== 401) return enterCabinet();
+      if (!current) return;
+      setClientToken(token);
+      setBusy(false);
+    }, enterCabinet);
+    return () => { current = false; };
+  }, [token, router]);
 
   const goTo = (to: Step) => { setStep(to); setErrors({}); setFailure(""); };
 
@@ -67,11 +79,11 @@ export function useLogin() {
       // Вошёл — кнопка остаётся занятой, пока открывается кабинет.
       if (await send()) return;
     } catch {
-      setFailure(FAILURE);
+      setFailure(CONNECTION_FAILURE);
     }
     setBusy(false);
   };
 
-  // Пока неизвестно, вошёл ли человек, и пока вошедшего ведут в кабинет, форму не показываем.
-  return { step, values, errors, failure, busy, hidden: token !== null && !busy, goTo, submit, change: (name: keyof Values, value: string) => setValues({ ...values, [name]: value }) };
+  // Пока неизвестно, вошёл ли человек, и пока администратора ведут в кабинет, форму не показываем.
+  return { step, values, errors, failure, busy, hidden: token !== null && token !== clientToken && !busy, goTo, submit, change: (name: keyof Values, value: string) => setValues({ ...values, [name]: value }) };
 }

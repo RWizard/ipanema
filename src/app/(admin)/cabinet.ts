@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import type { z } from "zod";
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import type { AdminCalendar } from "@/auth/admin";
@@ -69,6 +70,7 @@ export function useSettings(person: string, calendar: Calendar | null, onSaved: 
 
 /** Календарь вошедшего администратора: загрузка, повтор после сбоя, замена после сохранения. */
 export function useCalendar() {
+  const router = useRouter();
   const [calendar, setCalendar] = useState<Calendar | null>(null);
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -78,13 +80,15 @@ export function useCalendar() {
     const load = async () => {
       const response = await callApi("/api/calendar");
       if (response.status === 401) return;
+      // Вошёл клиент: календаря у него нет, его место — на главной.
+      if (response.status === 403) return router.replace("/");
       if (!response.ok) throw new Error(`Ответ ${response.status}`);
       const loaded = await response.json();
       if (current) setCalendar(loaded);
     };
     load().catch(() => { if (current) setFailed(true); });
     return () => { current = false; };
-  }, [attempt]);
+  }, [attempt, router]);
 
   return { calendar, setCalendar, failed, retry: () => { setFailed(false); setAttempt(attempt + 1); } };
 }

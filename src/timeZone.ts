@@ -1,3 +1,5 @@
+import { DAY_MS } from "./dates";
+
 export type ZoneOption = { value: string; label: string; hint: string };
 
 /** Имя пояса из справочника. Голое смещение вроде «+03:00» — не пояс: оно не знает о летнем времени. */
@@ -31,14 +33,46 @@ function countriesByZone(): Map<string, string> {
 }
 type LocaleWithZones = Intl.Locale & { getTimeZones?: () => string[] | undefined };
 
-function describe(id: string, at: Date, country: string | undefined): ZoneOption {
+/** «Москва, UTC+3»; смещение — на указанный момент. Где у пояса нет названия, берётся город. */
+export function zoneLabel(id: string, at: Date): string {
   const city = id.split("/").at(-1)!.replaceAll("_", " ");
   const name = nameOf(id, "long", at).replace(/, (стандартное|летнее) время$/, "");
+  return `${isOffset(name) ? city : name}, ${nameOf(id, "shortOffset", at).replace("GMT", "UTC")}`;
+}
+
+const wallFormats = new Map<string, Intl.DateTimeFormat>();
+const WALL = { hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit" } as const;
+
+/** Что показывают часы пояса в этот момент, записанное как время UTC. */
+function wallClock(instant: number, timeZone: string): number {
+  const format = wallFormats.get(timeZone) ?? new Intl.DateTimeFormat("en-US", { timeZone, ...WALL });
+  wallFormats.set(timeZone, format);
+  const part = Object.fromEntries(format.formatToParts(instant).map(({ type, value }) => [type, Number(value)]));
+  return Date.UTC(part.year!, part.month! - 1, part.day, part.hour, part.minute, part.second);
+}
+
+/** Какое в поясе число в этот момент. */
+export const dateIn = (timeZone: string, at: Date): string => new Date(wallClock(at.getTime(), timeZone)).toISOString().slice(0, 10);
+
+/**
+ * Момент, когда часы пояса показывают начало этого часа. null — такого часа в этот день нет: часы перевели вперёд.
+ * Из часа, который после перевода назад бывает дважды, берётся первый.
+ */
+export function startOfHour(date: string, hour: number, timeZone: string): Date | null {
+  const wall = Date.parse(`${date}T00:00:00Z`) + hour * (DAY_MS / 24);
+  // Смещения за сутки до и после: при переводе часов они разные.
+  const found = [wall - DAY_MS, wall + DAY_MS]
+    .map((near) => wall - (wallClock(near, timeZone) - near))
+    .filter((instant) => wallClock(instant, timeZone) === wall);
+  return found.length > 0 ? new Date(Math.min(...found)) : null;
+}
+
+function describe(id: string, at: Date, country: string | undefined): ZoneOption {
   // Одно место на пояс: город, а если пояс в стране один — страна.
   const place = nameOf(id, "shortGeneric", at);
   return {
     value: id,
-    label: `${isOffset(name) ? city : name}, ${nameOf(id, "shortOffset", at).replace("GMT", "UTC")}`,
+    label: zoneLabel(id, at),
     hint: [...new Set([isOffset(place) ? undefined : place, country, id.replaceAll("_", " ")])].filter(Boolean).join(" · "),
   };
 }

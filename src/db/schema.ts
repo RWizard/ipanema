@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
+import { integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import type { Schedule } from "@/schedule";
 
 /** Человек с номером телефона. Один и тот же может быть и администратором, и клиентом. */
@@ -22,3 +22,21 @@ export const calendars = pgTable("calendars", {
   schedule: jsonb("schedule").$type<Schedule>(),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** Место, занятое клиентом на одно время. Действующая — пока не отменена. */
+export const bookings = pgTable(
+  "bookings",
+  {
+    id: uuid("id").primaryKey().default(sql`uuidv7()`),
+    calendarId: uuid("calendar_id").notNull().references(() => calendars.id),
+    clientId: uuid("client_id").notNull().references(() => people.id),
+    /** Момент начала: смена пояса календаря не сдвигает то, на что клиент записался. */
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    /** Мест в ячейке на момент записи: расписание потом меняется, а вид записи — нет. */
+    seats: integer("seats").notNull(),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  // У клиента не больше одной действующей записи на одно время в одном календаре.
+  (table) => [uniqueIndex("bookings_active").on(table.calendarId, table.startsAt, table.clientId).where(sql`${table.cancelledAt} is null`)],
+);

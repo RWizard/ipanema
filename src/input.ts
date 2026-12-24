@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FIRST_NAME_ERROR, LAST_NAME_ERROR } from "./names";
 import { normalizePhone, PHONE_ERROR } from "./phone";
 import { DAYS, HOURS_IN_DAY } from "./schedule";
 import { isTimeZone } from "./timeZone";
@@ -21,11 +22,16 @@ export const PhoneAndCode = z.object({
   code: z.string(CODE_ERROR).trim().refine((code) => code === CONFIRMATION_CODE, CODE_ERROR),
 });
 
-export const Registration = PhoneAndCode.extend({
-  firstName: filled("Укажите имя"),
-  lastName: filled("Укажите фамилию"),
+const Person = PhoneAndCode.extend({ firstName: filled(FIRST_NAME_ERROR), lastName: filled(LAST_NAME_ERROR) });
+
+export const Registration = Person.extend({
   businessName: text().nullish().transform((name) => name || null),
 });
+
+/** Время записи: дата и час по поясу календаря. */
+export const Time = z.object({ date: z.iso.date(), hour: z.int().min(0).max(HOURS_IN_DAY - 1) });
+/** Запись того, кто ещё не вошёл: вместе со временем — кто он. */
+export const GuestBooking = Person.extend(Time.shape);
 
 export const Settings = z.object({
   schedule: z.array(z.object({ open: z.boolean(), seats: z.array(z.int().nonnegative()).length(HOURS_IN_DAY) })).length(DAYS.length),

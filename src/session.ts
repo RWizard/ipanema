@@ -3,6 +3,8 @@
 import { useSyncExternalStore } from "react";
 
 const KEY = "token";
+/** Что сказать человеку, когда запрос не дошёл. */
+export const CONNECTION_FAILURE = "Не удалось связаться с сервисом. Проверьте соединение и попробуйте ещё раз.";
 /** Дольше не ждём: молчащий сервер — та же потеря связи. */
 const TIMEOUT_MS = 15_000;
 const listeners = new Set<() => void>();

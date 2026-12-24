@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { calendars, people } from "@/db/schema";
-import { readToken } from "./token";
+import { personOf } from "./token";
 
 const findCalendar = async (personId: string) => {
   const [calendar] = await db
@@ -23,13 +23,13 @@ export type AdminCalendar = NonNullable<Awaited<ReturnType<typeof findCalendar>>
 
 /**
  * Маршрут администратора. Обработчик получает календарь того, кто вошёл: номер календаря из запроса
- * не принимается, поэтому до чужого не дотянуться.
+ * не принимается, поэтому до чужого не дотянуться. 401 — не вошёл; 403 — вошёл, но календаря нет: это клиент.
  */
 export function adminRoute(handler: (calendar: AdminCalendar, request: Request) => Promise<Response> | Response) {
   return async (request: Request): Promise<Response> => {
-    const token = request.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
-    const personId = token ? await readToken(token) : null;
-    const calendar = personId ? await findCalendar(personId) : undefined;
-    return calendar ? handler(calendar, request) : Response.json({ error: "Нужно войти" }, { status: 401 });
+    const personId = await personOf(request);
+    if (!personId) return Response.json({ error: "Нужно войти" }, { status: 401 });
+    const calendar = await findCalendar(personId);
+    return calendar ? handler(calendar, request) : Response.json({ error: "Календаря у этого номера нет" }, { status: 403 });
   };
 }
