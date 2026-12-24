@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, isNull, lt } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, lt, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { personOf } from "./auth/token";
 import { addDays, DAY_MS, weekday, weekStart } from "./dates";
@@ -69,15 +69,15 @@ function openTime(schedule: Schedule, timeZone: string, date: string, hour: numb
   return startsAt ? { seats, startsAt } : null;
 }
 
-const active = (calendarId: string) => and(eq(bookings.calendarId, calendarId), isNull(bookings.cancelledAt));
+export const active = (calendarId: string) => and(eq(bookings.calendarId, calendarId), isNull(bookings.cancelledAt));
 
 /**
  * Занимает ли запись этот час. Сравниваются не начала, а сами часы: после смены пояса на полчаса
  * прежняя запись пересекает две соседние ячейки и занимает место в обеих.
  */
-const overlaps = (booked: Date, hour: Date) => Math.abs(booked.getTime() - hour.getTime()) < HOUR_MS;
+export const overlaps = (booked: Date, hour: Date) => Math.abs(booked.getTime() - hour.getTime()) < HOUR_MS;
 /** То же условие для запроса: записи, пересекающие часы с первого по последний. */
-const within = (first: Date, last = first) => and(gt(bookings.startsAt, new Date(first.getTime() - HOUR_MS)), lt(bookings.startsAt, new Date(last.getTime() + HOUR_MS)));
+export const within = (first: Date, last = first) => and(gt(bookings.startsAt, new Date(first.getTime() - HOUR_MS)), lt(bookings.startsAt, new Date(last.getTime() + HOUR_MS)));
 
 /** null — выбрать нельзя: ячейка недоступна или уже прошла. */
 export type CellState = { seats: number; left: number; mine: boolean } | null;
@@ -163,14 +163,20 @@ export async function readMine(clientId: string, now: Date) {
 export type MyBooking = Awaited<ReturnType<typeof readMine>>[number];
 
 /**
- * Отмена клиентом. "missing" — такой записи у него нет; "late" — она уже началась или отменена.
+ * Отмена записи среди своих: у клиента — его, у администратора — из его календаря.
+ * "missing" — такой записи среди них нет; "late" — она уже началась или отменена.
  * Замок календаря не нужен: отмена только освобождает место.
  */
-export async function cancelMine(bookingId: string, clientId: string, now: Date): Promise<"missing" | "late" | null> {
+async function cancelAmong(bookingId: string, theirs: SQL, now: Date): Promise<CancelRefusal | null> {
   if (!z.uuid().safeParse(bookingId).success) return "missing";
-  const own = and(eq(bookings.id, bookingId), eq(bookings.clientId, clientId));
+  const own = and(eq(bookings.id, bookingId), theirs);
   const cancelled = await db.update(bookings).set({ cancelledAt: now }).where(and(own, isNull(bookings.cancelledAt), gt(bookings.startsAt, now))).returning({ id: bookings.id });
   if (cancelled.length > 0) return null;
   const [found] = await db.select({ id: bookings.id }).from(bookings).where(own);
   return found ? "late" : "missing";
 }
+
+export type CancelRefusal = "missing" | "late";
+
+export const cancelMine = (bookingId: string, clientId: string, now: Date) => cancelAmong(bookingId, eq(bookings.clientId, clientId), now);
+export const cancelInCalendar = (bookingId: string, calendarId: string, now: Date) => cancelAmong(bookingId, eq(bookings.calendarId, calendarId), now);

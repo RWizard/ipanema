@@ -8,10 +8,10 @@ import { Button, ButtonLink } from "@/components/Button";
 import { Cell } from "@/components/Cell";
 import { Notice } from "@/components/Notice";
 import { PageTitle } from "@/components/PageFrame";
-import { Legend, WeekGrid } from "@/components/WeekGrid";
+import { dateHead, GridBones, Legend, WeekGrid } from "@/components/WeekGrid";
 import { WeekNav } from "@/components/WeekNav";
 import { addDays, dayMonth, noon, weekStart } from "@/dates";
-import { DAYS, DAYS_LONG, hoursLabel, kindOf, seatsLabel } from "@/schedule";
+import { DAYS_LONG, hoursLabel, kindOf, seatsLabel } from "@/schedule";
 import { rememberCalendar, useToken } from "@/session";
 import { zoneLabel } from "@/timeZone";
 import { ClientFrame } from "../ClientFrame";
@@ -49,20 +49,11 @@ export function ClientCalendar({ slug }: { slug: string }) {
   const frame = { calendar: slug, current: "calendar", me: week?.me } as const;
 
   const failure = <Blank title="Не удалось загрузить" actions={<Button onClick={reload}>Повторить</Button>}>Часы для записи сейчас не открываются. Проверьте соединение и попробуйте ещё раз.</Blank>;
-  const bones = (
-    <div role="status" aria-label="Загрузка">
-      <WeekGrid label="Загрузка" hours={[9, 17]} cell={() => <span className="block size-full animate-pulse rounded-sm bg-surface-subtle" />} />
-    </div>
-  );
-  if (!week) return <ClientFrame {...frame}>{failed ? failure : bones}</ClientFrame>;
+  if (!week) return <ClientFrame {...frame}>{failed ? failure : <GridBones />}</ClientFrame>;
 
   const monday = fresh ? week.week : (asked ?? week.week);
   const thisWeek = weekStart(week.today);
   const free = week.cells.some((day) => day.some((cell) => cell && cell.left > 0));
-  const head = (day: number) => {
-    const date = addDays(monday, day);
-    return <>{DAYS[day]}<b className={`mx-auto block w-8 rounded-full text-[17px]/[26px] ${date === week.today ? "bg-ink-950 text-paper-0" : ""}`}>{Number(date.slice(8))}</b></>;
-  };
   const cell = (day: number, hour: number) => {
     if (!fresh) return null;
     const date = addDays(week.week, day);
@@ -95,7 +86,7 @@ export function ClientCalendar({ slug }: { slug: string }) {
                 <div><p className="font-semibold">На этой неделе свободных мест нет</p><p className="text-[13px]/[19px]">Посмотрите следующую неделю.</p></div>
               </Notice>
             )}
-            <WeekGrid label="Время для записи" hours={week.hours} head={head} cell={cell}>
+            <WeekGrid label="Время для записи" hours={week.hours} head={dateHead(monday, week.today)} cell={cell}>
               <Legend items={LEGEND} />
             </WeekGrid>
           </>

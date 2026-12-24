@@ -1,14 +1,10 @@
 import type { Metadata } from "next";
-import { PageTitle } from "@/components/PageFrame";
-import { NoBookings } from "./NoBookings";
+import { Suspense } from "react";
+import { BookingsScreen } from "./BookingsScreen";
 
 export const metadata: Metadata = { title: "Записи" };
 
 export default function BookingsPage() {
-  return (
-    <>
-      <PageTitle>Записи</PageTitle>
-      <NoBookings />
-    </>
-  );
+  // Адрес с видом и неделей читается только в браузере.
+  return <Suspense><BookingsScreen /></Suspense>;
 }

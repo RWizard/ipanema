@@ -70,6 +70,8 @@ const SEATS = { one: "место", few: "места", many: "мест" } as Reco
 const plural = new Intl.PluralRules("ru");
 const count = (number: number, words: Record<Intl.LDMLPluralRule, string>) => `${number} ${words[plural.select(number)]}`;
 export const seatsLabel = (seats: number) => count(seats, SEATS);
+const BOOKINGS = { one: "запись", few: "записи", many: "записей" } as Record<Intl.LDMLPluralRule, string>;
+export const bookingsLabel = (number: number) => count(number, BOOKINGS);
 
 export function blockLabel(range: Range) {
   const { days: [first, last], hours } = bounds(range);

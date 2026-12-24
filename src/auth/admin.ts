@@ -25,11 +25,11 @@ export type AdminCalendar = NonNullable<Awaited<ReturnType<typeof findCalendar>>
  * Маршрут администратора. Обработчик получает календарь того, кто вошёл: номер календаря из запроса
  * не принимается, поэтому до чужого не дотянуться. 401 — не вошёл; 403 — вошёл, но календаря нет: это клиент.
  */
-export function adminRoute(handler: (calendar: AdminCalendar, request: Request) => Promise<Response> | Response) {
-  return async (request: Request): Promise<Response> => {
+export function adminRoute<Context = unknown>(handler: (calendar: AdminCalendar, request: Request, context: Context) => Promise<Response> | Response) {
+  return async (request: Request, context?: Context): Promise<Response> => {
     const personId = await personOf(request);
     if (!personId) return Response.json({ error: "Нужно войти" }, { status: 401 });
     const calendar = await findCalendar(personId);
-    return calendar ? handler(calendar, request) : Response.json({ error: "Календаря у этого номера нет" }, { status: 403 });
+    return calendar ? handler(calendar, request, context!) : Response.json({ error: "Календаря у этого номера нет" }, { status: 403 });
   };
 }

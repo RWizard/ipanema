@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { addDays } from "@/dates";
 import { DAYS } from "@/schedule";
 
 type Props = {
@@ -40,6 +41,21 @@ export function WeekGrid({ label, hours: [from, to], cell, head = (day) => DAYS[
         </tbody>
       </table>
       {children}
+    </div>
+  );
+}
+
+/** Шапка дня с числом; сегодняшнее — в тёмном кружке. */
+export const dateHead = (monday: string, today: string) => function DateHead(day: number) {
+  const date = addDays(monday, day);
+  return <>{DAYS[day]}<b className={`mx-auto block w-8 rounded-full text-[17px]/[26px] ${date === today ? "bg-ink-950 text-paper-0" : ""}`}>{Number(date.slice(8))}</b></>;
+};
+
+/** Шахматка, пока данные не пришли. */
+export function GridBones() {
+  return (
+    <div role="status" aria-label="Загрузка">
+      <WeekGrid label="Загрузка" hours={[9, 17]} cell={() => <span className="block size-full animate-pulse rounded-sm bg-surface-subtle" />} />
     </div>
   );
 }
